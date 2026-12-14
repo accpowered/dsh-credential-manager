@@ -1,4 +1,4 @@
-# Development installs are self-contained: the npm-published dsh 0.2.1-rc.2
+# Development installs are self-contained: the npm-published dsh 0.3.0-rc.2
 # packages supply both the build-time types and the test-time runtime graph, so
 # missing peers are installed automatically and the running harness is not
 # required to build, typecheck, or test this package.
@@ -8,3 +8,44 @@
 # installation as usual, so no second cordis copy lands in a profile.
 autoInstallPeers: true
 dedupePeerDependents: false
+minimumReleaseAgeExclude:
+  - '@deepseek-ai/dsh-agent@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-api-gateway@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-app-boot@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-atomic-write@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-brand@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-client-locale@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-client-store@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-client-ui-dockkit@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-client-ui-primitives@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-client-ui-settings@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-client-ui-slots@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-credentials@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-deque@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-error@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-home-paths@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-http-proxy@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-launch-environment@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-llm@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-native-command@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-official-bundles@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-package-manifest@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-sandbox@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-scope@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-session-data@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-session-projection@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-session@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-shell-env@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-shell@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-storage-domain@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-storage-json@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-storage@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-subprocess@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-system-prompt@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-timeout@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-tool-registry-native@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-tools@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-typert-protocol@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-user-approval@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-util-crypto@0.3.0-rc.2'
+  - '@deepseek-ai/dsh-util-values@0.3.0-rc.2'

@@ -11,7 +11,12 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import CredentialProvider from '@deepseek-ai/dsh-credentials'
-import type { CredentialInfo, CredentialRef, ResolvedCredential } from '@deepseek-ai/dsh-credentials'
+import type {
+  CredentialInfo,
+  CredentialKey,
+  CredentialRef,
+  ResolvedCredential,
+} from '@deepseek-ai/dsh-credentials'
 import Storage from '@deepseek-ai/dsh-storage'
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
 import * as StorageJson from '@deepseek-ai/dsh-storage-json'
@@ -55,6 +60,14 @@ class MemoryCredentials extends CredentialProvider {
   override unset(ref: CredentialRef): Promise<void> {
     if (this.store.delete(ref)) this.ctx.emit('credentials/reference-updated', ref)
     return Promise.resolve()
+  }
+
+  /**
+   * Write a value without announcing it: stands in for a seam release whose
+   * announcement event is not the one this plugin listens to.
+   */
+  writeQuietly(ref: CredentialRef, value: string): void {
+    this.store.set(ref, value)
   }
 }
 
@@ -219,6 +232,29 @@ describe('CredentialManagerService', () => {
     // The next (synchronous) shell execution must observe the rotated value.
     await vi.waitFor(() => {
       expect(ctx.shellEnv.collect(execution()).DSH_CM_ROTATING_KEY).toBe('sk-new')
+    })
+  })
+
+  // Version tolerance for the seam's announcement event, which has already been
+  // renamed once (`credentials/updated` -> `credentials/reference-updated` plus
+  // `credentials/record-updated`). The listener spans every name the seam has
+  // used, so a future rename has to degrade to a redundant refresh rather than
+  // to a silently stale secret. This pins a name the reference listener alone
+  // would ignore.
+  it('refreshes the shell-env cache when only a record event announces the change', async () => {
+    const { ctx } = await harness()
+    expectCredential(await ctx.credentialManager.create({ name: 'Rotating Key' }))
+    expectCredential(await ctx.credentialManager.setSecret({ id: 'rotating-key', value: 'sk-old' }))
+    expect(ctx.shellEnv.collect(execution()).DSH_CM_ROTATING_KEY).toBe('sk-old')
+
+    // A writer that announces nothing the reference listener matches, then the
+    // record event the seam emits for an unrelated subject.
+    ;(ctx.credentials as unknown as MemoryCredentials)
+      .writeQuietly(credentialSecretRef('rotating-key'), 'sk-record')
+    ctx.emit('credentials/record-updated', 'deepseek' as CredentialKey)
+
+    await vi.waitFor(() => {
+      expect(ctx.shellEnv.collect(execution()).DSH_CM_ROTATING_KEY).toBe('sk-record')
     })
   })
 

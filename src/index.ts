@@ -103,6 +103,25 @@ const EXPIRE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const SECRET_REF_PREFIX = 'DSHCM_'
 const ENV_VAR_PREFIX = 'DSH_CM_'
 
+/**
+ * Every cordis event name the `ctx.credentials` seam has used to announce a
+ * committed change, newest first.
+ *
+ * dsh 0.2 split the original `credentials/updated` into
+ * `credentials/reference-updated` (one reference was set, unset, or
+ * hot-reloaded from disk) and `credentials/record-updated` (the record set
+ * changed). Subscribing to all three means a later rename or split degrades
+ * to a redundant refresh instead of a silently stale secret — which is the
+ * failure that matters here, because the shell-env resolver is synchronous
+ * and reads this cache. Cordis accepts a subscription to a name nobody emits,
+ * so an unused name costs one inert listener.
+ */
+const CREDENTIAL_CHANGE_EVENTS = [
+  'credentials/reference-updated',
+  'credentials/record-updated',
+  'credentials/updated',
+] as const
+
 /** Map one id onto its uppercase storage/variable form. */
 function sanitizeSegment(value: string): string {
   return value.toUpperCase().replaceAll('-', '_')
@@ -214,15 +233,7 @@ export class CredentialManagerService extends TypertRemoteService {
     this.table = domain.table('credentials')
     await this.refreshSecretCache()
     this.refreshEnvContribution()
-    // The shell-env resolver is synchronous, so values ride this cache; the
-    // credentials seam's `credentials/reference-updated` event (own writes and
-    // hot-reloaded external edits alike) is what keeps it honest between
-    // refreshes. dsh 0.2.x split the old single `credentials/updated` event
-    // into this reference one and a separate record one.
-    this.ctx.effect(() => this.ctx.on('credentials/reference-updated', (ref) => {
-      if (!ref.startsWith(SECRET_REF_PREFIX)) return
-      void this.refreshSecretCache()
-    }), 'credential-manager.credentialsWatch')
+    this.ctx.effect(() => this.watchCredentialChanges(), 'credential-manager.credentialsWatch')
   }
 
   /** Read every credential, value-free. */
@@ -466,8 +477,10 @@ export class CredentialManagerService extends TypertRemoteService {
 
   /** Build one value-free view; presence and expiry only, never the value. */
   private async viewOf(row: CredentialManagerRow): Promise<CredentialView> {
-    // describe answers absent refs too (configured:false plus writability),
-    // so an env-shadowed placeholder reads read-only before any value exists.
+    // describe answers absent refs too (configured:false plus writability).
+    // The writable flag is surfaced rather than assumed: dsh 0.3 reports every
+    // reference as writable, but a future provider may report otherwise and the
+    // page's read-only branch is the seam that keeps that honest.
     const info = await this.ctx.credentials.describe(credentialSecretRef(row.id))
     return Object.freeze({
       id: row.id,
@@ -487,7 +500,18 @@ export class CredentialManagerService extends TypertRemoteService {
   /** Fan out the committed-change event and refresh the env contribution. */
   private committed(id: CredentialManagerId): void {
     this.refreshEnvContribution()
-    this.ctx.emit('credential-manager/updated', id)
+    try {
+      this.ctx.emit('credential-manager/updated', id)
+    } catch (error) {
+      // dsh 0.3 runs every listener and then throws one AggregateError when any
+      // of them threw synchronously. Letting that escape would report an
+      // already-durable write (and a completed UI mutation) as a failure, so a
+      // misbehaving subscriber is contained here and only reported.
+      const logger = (this.ctx as { logger?: { warn?: (message: string) => void } }).logger
+      logger?.warn?.(
+        `credential-manager: credential-manager/updated listener failed for "${id}": ${String(error)}`,
+      )
+    }
   }
 
   /**
@@ -539,6 +563,31 @@ export class CredentialManagerService extends TypertRemoteService {
     for (const envVar of [...this.secretValues.keys()]) {
       if (!live.has(envVar)) this.secretValues.delete(envVar)
     }
+  }
+
+  /**
+   * Keep the synchronous shell-env value cache honest across credential-seam
+   * releases.
+   *
+   * Only `credentials/reference-updated` carries this plugin's `DSHCM_*`
+   * reference; the record and legacy names announce a different subject, so
+   * they reprime the whole cache (a handful of map lookups) rather than
+   * filtering on a payload that means something else.
+   * @returns a disposer releasing every subscription, run on fiber disposal.
+   */
+  private watchCredentialChanges(): () => void {
+    // Each dsh release augments the seam's event map, and a name this version
+    // does not declare still needs a listener so a rename in either direction
+    // keeps working. One deliberate cast here beats a local mirror of the
+    // upstream declarations, which is exactly the copy that drifts.
+    const emitter = this.ctx as unknown as {
+      on(name: string, listener: (payload: string) => void): () => void
+    }
+    const disposers = CREDENTIAL_CHANGE_EVENTS.map(name => emitter.on(name, (payload) => {
+      if (name === 'credentials/reference-updated' && !payload.startsWith(SECRET_REF_PREFIX)) return
+      void this.refreshSecretCache()
+    }))
+    return () => { for (const dispose of disposers) dispose() }
   }
 
   /** Serialize mutations so a read-modify-write never interleaves. */

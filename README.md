@@ -8,7 +8,7 @@ Named user credentials for [DeepSeek Harness](https://github.com/deepseek-ai/dee
 
 One credential is one flat record holding exactly one secret value. The model creates empty placeholder records with its `credential_create` tool; you enter the secret value in **Settings → Credentials**. Every configured secret is injected into each model shell execution as a `DSH_CM_<ID>` environment variable, resolved per execution, so the value reaches commands without ever being printed into the transcript.
 
-**Verified on dsh 0.2.1-rc.2.** The peer set is `^0.2.1-rc.2`, so the installer's compatibility gate accepts 0.2.1 and rejects 0.1.x (the credentials event names changed in 0.2.x). Values are refreshed through the `credentials/reference-updated` seam event, so rotating a value outside the page reaches the next shell execution.
+**Verified on dsh 0.3.0-rc.2.** Compatibility is declared once, as `engines.dsh: ">=0.2.1-rc.2"` — a floor with no upper bound. The installer reads that field alone, so every later dsh release is accepted without a new release of this plugin (the floor is 0.2.1-rc.2, the first release with the split credentials events). The dsh peer ranges are floor-only as well and take no part in the gate. Values are refreshed through the credentials seam's `reference-updated` event — `record-updated` and the legacy `updated` name are listened to as well — so rotating a value outside the page reaches the next shell execution.
 
 ## What you get
 
@@ -23,7 +23,7 @@ One credential is one flat record holding exactly one secret value. The model cr
 From npm (prebuilt — no install-time build and no `allowBuilds` permission needed):
 
 ```sh
-dsh plugin --profile web add dsh-credential-manager@0.2.0
+dsh plugin --profile web add dsh-credential-manager@0.3.0
 ```
 
 From a local checkout or a packed tarball (build once with `pnpm install && pnpm build`, or `pnpm pack`):
@@ -103,7 +103,7 @@ The service, tools, system-prompt section, settings page, and Remote namespace a
 
 ## Development
 
-Requires Node.js 24+ and pnpm 11+. The `@deepseek-ai/*` devDependencies are the npm-published dsh `0.2.1-rc.2` packages, so a clean checkout typechecks, tests, and builds without a harness source checkout.
+Requires Node.js 24+ and pnpm 11+. The `@deepseek-ai/*` devDependencies are the npm-published dsh `0.3.0-rc.2` packages, so a clean checkout typechecks, tests, and builds without a harness source checkout.
 
 ```sh
 pnpm install     # peers auto-install; no harness checkout needed

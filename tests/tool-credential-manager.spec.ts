@@ -6,9 +6,13 @@
 
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { ToolCallId } from '@deepseek-ai/dsh-llm/brand'
+// dsh 0.3.0-rc.1 dropped the `@deepseek-ai/dsh-llm/brand` subpath (the file is
+// still emitted, but the exports map no longer exposes it); the main entry
+// re-exports the same `ToolCallId` brand.
+import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
+import * as ToolRegistryNative from '@deepseek-ai/dsh-tool-registry-native'
 import type { CredentialView } from '../src/types.ts'
 
 import * as tool from '../src/tools.ts'
@@ -36,23 +40,47 @@ interface FakeManager {
   updateLlmNote: (...args: unknown[]) => unknown
 }
 
+/**
+ * Compose the tool stack the way dsh 0.3 does: `system-prompt` now waits for the
+ * `sessionProjections` service (it registers its section admissions there), and
+ * `ctx.tools` is a router that answers `getAll()`/`execute()` only once a root
+ * registry is selected. Everything else in this test is unchanged.
+ */
 async function setup(manager?: FakeManager): Promise<Context> {
   const ctx = new Context()
+  // A projection registry only has to accept one registration here; the real
+  // composition mounts @deepseek-ai/dsh-session-projection over a session data
+  // service this tool test has no use for.
+  ctx.provide('sessionProjections', {
+    register: async () => ({ dispose: () => {} }),
+  } as never)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(ToolRegistryNative)
   if (manager !== undefined) ctx.provide('credentialManager', manager as never)
   await ctx.plugin(tool)
   return ctx
 }
 
 let callCounter = 0
-function callTool(ctx: Context, name: string, args: unknown) {
-  return ctx.tools.execute({
+/**
+ * Run one model-direct tool call through the 0.3 batch API: `execute()` now
+ * takes the whole model step's `calls` (each carrying a JSON-string
+ * `arguments`) and answers one entry per call.
+ */
+async function callTool(ctx: Context, name: string, args: unknown) {
+  const batch = await ctx.tools.execute({
     signal: testToolSignal,
-    callId: ToolCallId(`call-${++callCounter}`),
-    name,
-    arguments: args,
+    calls: [{
+      type: 'tool-call' as const,
+      id: ToolCallId(`call-${++callCounter}`),
+      name,
+      arguments: JSON.stringify(args),
+    }],
   })
+  const [entry] = batch.results
+  if (entry === undefined) throw new Error(`the batch returned no result for ${name}`)
+  return entry.result
 }
 
 function text(result: { content: { type: string; text?: string }[] }): string {
@@ -62,13 +90,13 @@ function text(result: { content: { type: string; text?: string }[] }): string {
 describe('dsh-tool-credential-manager', () => {
   it('registers the four credential tools and the policy section', async () => {
     const ctx = await setup()
-    const names = ctx.tools.schemas().map(schema => schema.name)
+    const names = ctx.tools.getAll().map(definition => definition.name)
     for (const name of [
       'credential_list', 'credential_create', 'credential_read', 'credential_update_note',
     ]) {
       expect(names).toContain(name)
     }
-    const create = ctx.tools.schemas().find(schema => schema.name === 'credential_create')!
+    const create = ctx.tools.getAll().find(definition => definition.name === 'credential_create')!
     const props = (create.parameters as { properties?: Record<string, unknown> }).properties ?? {}
     expect(Object.keys(props).sort()).toEqual(['expire_date', 'id', 'name', 'user_notes'])
     expect(create.description).toContain('Never ask the user to paste secrets')

@@ -27,14 +27,22 @@ const PLUGIN_ID = 'dsh-credential-manager'
 
 /**
  * Browser platform modules shared by the shell's frozen module table.
- * Mirror of `packages/client/web/src/platform.ts` (PLATFORM_MODULES).
+ * Mirror of the shell's shared baseline.
  *
- * 2026-09-19 (dsh 0.1.5-rc.2): @deepseek-ai/dsh-client-runtime no longer
- * exists; its store engine moved to @deepseek-ai/dsh-client-store and its
- * 'slots' service moved to @deepseek-ai/dsh-client-ui-renderer. The table now
- * also carries @deepseek-ai/dsh-client-ui-dockkit. Anything the plugin imports
- * that is NOT listed must inline (see noExternal) — a require() the frozen
- * table cannot answer is a guaranteed runtime throw.
+ * 2026-12-14 (dsh 0.3.0-rc.1): the baseline is no longer one object literal.
+ * It is the shell's static table (`@deepseek-ai/cordis`, `zod`,
+ * `@deepseek-ai/dsh-client-store`) plus the ids provided by the `immediately`
+ * client rows: `ui-react` (react, react/jsx-runtime, react-dom,
+ * react-dom/client, @tanstack/react-virtual) and `ui-slots` / `ui-primitives` /
+ * `ui-dockkit` (their own package ids). Anything the plugin imports that is
+ * NOT answered there must inline (see noExternal) — a require() the baseline
+ * cannot answer is a guaranteed runtime throw.
+ *
+ * The list may name ids the bundle does not require: the baseline is a
+ * permission, not an obligation, so a future import needs no build change.
+ * Deliberately absent: `zod`, which stays inlined. Shipping the schema engine
+ * inside `client.js` costs bundle size but makes the browser half independent
+ * of whichever zod the shell happens to carry.
  */
 const CLIENT_EXTERNALS: readonly string[] = [
   'react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@deepseek-ai/cordis',

@@ -24,15 +24,18 @@ export const inject = ['tools', 'systemPrompt']
 export interface Config {
   /**
    * Ordering weight of the credential policy section in the system prompt.
-   * Sections assemble in ascending order; the shipped preset catalog keeps
-   * tool policies in the 110–130 band.
+   * Sections assemble in ascending order. dsh 0.3 spells its tool policies in
+   * a dedicated `SECTION_ORDERS` table spanning 1000–3000 (`TOOL_BASH` 1000 …
+   * `TOOL_COMPUTER_USE` 3000), so this section sits inside that band but off
+   * the exact stops the built-in tools use. A literal number stays valid: the
+   * table only names positions, it does not constrain the type.
    */
   promptOrder?: number
 }
 
 /** Schemastery config: every knob optional, every knob defaulted. */
 export const Config: z<Config> = z.object({
-  promptOrder: z.number().step(1).default(116),
+  promptOrder: z.number().step(1).default(1250),
 })
 
 /** Value-free credential view shared by the list/create/update outputs. */

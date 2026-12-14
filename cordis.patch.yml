@@ -28,7 +28,8 @@
 #   - id: tool-credential-manager
 #     name: dsh-credential-manager/tools
 #     config:
-#       promptOrder: 116          # system-prompt section ordering weight
+#       promptOrder: 1250         # system-prompt section ordering weight
+#                                  # (dsh 0.3 tool-policy band: 1000-3000)
 - insert:
     - id: credential-manager
       name: dsh-credential-manager

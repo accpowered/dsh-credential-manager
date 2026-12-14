@@ -8,7 +8,7 @@
 
 一条凭据是一条扁平记录，只保存一个秘密值。模型用 `credential_create` 工具创建空的占位记录；你在 **设置 → 凭据** 页面录入秘密值。每个已配置的秘密值都会以 `DSH_CM_<ID>` 环境变量的形式注入模型的每次 shell 执行（按次解析），值到达命令环境而不会被打印进对话记录。
 
-**已在 dsh 0.2.1-rc.2 上验证。** peer 范围为 `^0.2.1-rc.2`，因此安装器的兼容性门禁接受 0.2.1、拒绝 0.1.x（0.2.x 改了 credentials 事件名）。值通过 `credentials/reference-updated` 接缝事件刷新：在页面之外轮换的值会作用于下一次 shell 执行。
+**已在 dsh 0.3.0-rc.2 上验证。** 兼容性只声明一次：`engines.dsh: ">=0.2.1-rc.2"`——只有下限、没有上限。安装器只读这一项，因此之后任何 dsh 版本都会被接受，不必为每个新版本重发插件（下限 0.2.1-rc.2 是第一个带拆分后 credentials 事件的版本）。dsh 的 peer 范围同样只保留下限，不参与门禁。值通过 credentials 接缝的 `reference-updated` 事件刷新（同时监听 `record-updated` 与旧的 `updated` 事件名）：在页面之外轮换的值会作用于下一次 shell 执行。
 
 ## 组成
 
@@ -23,7 +23,7 @@
 从 npm 安装（预构建产物 —— 安装时不需要构建，也不需要 `allowBuilds` 权限）：
 
 ```sh
-dsh plugin --profile web add dsh-credential-manager@0.2.0
+dsh plugin --profile web add dsh-credential-manager@0.3.0
 ```
 
 从本地检出或打包好的 tarball 安装（先执行一次 `pnpm install && pnpm build`，或用 `pnpm pack`）：
@@ -103,7 +103,7 @@ dsh plugin --profile web remove dsh-credential-manager
 
 ## 开发
 
-需要 Node.js 24+ 与 pnpm 11+。`@deepseek-ai/*` devDependencies 使用 npm 上发布的 dsh `0.2.1-rc.2` 包，因此干净的 checkout 无需 harness 源码即可 typecheck、测试与构建。
+需要 Node.js 24+ 与 pnpm 11+。`@deepseek-ai/*` devDependencies 使用 npm 上发布的 dsh `0.3.0-rc.2` 包，因此干净的 checkout 无需 harness 源码即可 typecheck、测试与构建。
 
 ```sh
 pnpm install     # peer 自动安装；不需要 harness 源码 checkout
