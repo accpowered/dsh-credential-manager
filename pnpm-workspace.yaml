@@ -1,6 +1,10 @@
-# This package resolves its @deepseek-ai/* peers from the RUNNING harness
-# installation (dsh symlinks its whole dependency graph into
-# $DSH_HOME/profiles/node_modules). Never auto-materialize peers into a
-# profile or this repo: a second cordis copy would break Service identity.
-autoInstallPeers: false
+# Development installs are self-contained: the npm-published dsh 0.2.1-rc.2
+# packages supply both the build-time types and the test-time runtime graph, so
+# missing peers are installed automatically and the running harness is not
+# required to build, typecheck, or test this package.
+#
+# This file is not shipped (see "files" in package.json): a profile that
+# installs the published plugin resolves its peers from the running dsh
+# installation as usual, so no second cordis copy lands in a profile.
+autoInstallPeers: true
 dedupePeerDependents: false

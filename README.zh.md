@@ -8,6 +8,8 @@
 
 一条凭据是一条扁平记录，只保存一个秘密值。模型用 `credential_create` 工具创建空的占位记录；你在 **设置 → 凭据** 页面录入秘密值。每个已配置的秘密值都会以 `DSH_CM_<ID>` 环境变量的形式注入模型的每次 shell 执行（按次解析），值到达命令环境而不会被打印进对话记录。
 
+**已在 dsh 0.2.1-rc.2 上验证。** peer 范围为 `^0.2.1-rc.2`，因此安装器的兼容性门禁接受 0.2.1、拒绝 0.1.x（0.2.x 改了 credentials 事件名）。值通过 `credentials/reference-updated` 接缝事件刷新：在页面之外轮换的值会作用于下一次 shell 执行。
+
 ## 组成
 
 | 部件 | 类型 | 作用 |
@@ -18,19 +20,25 @@
 
 ## 安装
 
-从 GitHub 安装（通过包的 `prepare` 脚本在安装时构建；pnpm 会要求你允许一次构建）：
+从 npm 安装（预构建产物 —— 安装时不需要构建，也不需要 `allowBuilds` 权限）：
+
+```sh
+dsh plugin --profile web add dsh-credential-manager@0.2.0
+```
+
+从本地检出或打包好的 tarball 安装（先执行一次 `pnpm install && pnpm build`，或用 `pnpm pack`）：
+
+```sh
+dsh plugin --profile web add ./dsh-credential-manager
+```
+
+仍可从 GitHub 直接安装（开发构建）：包的 `prepare` 脚本会在安装时编译，pnpm 会要求你允许一次：
 
 ```sh
 dsh plugin --profile web add github:accpowered/dsh-credential-manager
 ```
 
 如果 pnpm 打印 `allowBuilds` 提示，把打印的键加入 profile 目录 `pnpm-workspace.yaml` 的 `allowBuilds` 下并重跑 `add` —— 这等于授予安装期执行权限，只允许你信任的来源（建议固定 commit：`github:accpowered/dsh-credential-manager#<sha>`）。
-
-本地检出安装：
-
-```sh
-dsh plugin --profile web add ./dsh-credential-manager
-```
 
 重启 `dsh web`（或对应 profile）并强刷浏览器。
 
@@ -79,6 +87,10 @@ bundle patch（[cordis.patch.yml](cordis.patch.yml)）插入两个 host 行；`d
 3. 模型在 `bash`/`pwsh` 命令中通过列出的 `DSH_CM_<ID>` 变量使用：`curl -H "Authorization: Bearer $DSH_CM_MYAPI" ...`。
 4. `credential_read` 是刻意保留的最后手段逃生口（非 shell 场景）；harness 会指示模型优先走变量路径。
 
+值按次解析，且插件通过 `credentials/reference-updated` 接缝事件刷新缓存：在别处轮换的值（原生 Models 页、热载的 `.credentials.yaml`、另一个会话）会作用于下一次 shell 命令，而不是被它替换掉的旧值。
+
+**环境变量优先于存储值。** 原生接缝把启动进程环境叠在存储文件之上，所以父进程导出的 `DSHCM_*`（或 `.env` 提供的）会遮蔽存储值；此时页面显示该凭据已配置但不可写。不要把插件管理的引用名导出到你的 shell 环境或 `.env` 文件里。
+
 过期凭据不会被阻断（过期日仅为提示），但会在页面和 `credential_list` 中标记，便于模型提醒你轮换。
 
 ## 卸载
@@ -91,13 +103,15 @@ dsh plugin --profile web remove dsh-credential-manager
 
 ## 开发
 
+需要 Node.js 24+ 与 pnpm 11+。`@deepseek-ai/*` devDependencies 使用 npm 上发布的 dsh `0.2.1-rc.2` 包，因此干净的 checkout 无需 harness 源码即可 typecheck、测试与构建。
+
 ```sh
-pnpm install
+pnpm install     # peer 自动安装；不需要 harness 源码 checkout
 pnpm build       # tsc 声明 + tsdown（node 库 + 浏览器客户端 bundle）
-pnpm test        # vitest：服务 CRUD / 接缝隔离 / 工具映射
+pnpm test        # vitest：服务 CRUD / 接缝隔离 / 工具映射 / 轮换刷新
 ```
 
-目录：`src/index.ts`（host 服务，默认导出）、`src/tools.ts`（工具插件）、`src/types.ts` + `src/spec.ts`（线缆类型 + 存储域）、`src/client/`（设置页；`remote.ts` 是手工维护的 Typert Remote 贡献 —— 服务的 `@Remote` 方法变更时需同步）。
+目录：`src/index.ts`（host 服务，默认导出）、`src/tools.ts`（工具插件）、`src/types.ts` + `src/spec.ts`（线缆类型 + 存储域）、`src/client/`（设置页；`remote.ts` 是手工维护的 Typert Remote 贡献 —— 其方法集合与 0.2.x 的惰性 `create()` codec 形状需与服务的 `@Remote` 方法保持同步）。
 
 ## 许可证
 

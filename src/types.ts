@@ -13,7 +13,6 @@
  */
 
 import type { Branded } from '@deepseek-ai/dsh-brand'
-import type { CredentialRef } from '@deepseek-ai/dsh-credentials'
 
 /** Nominal identity of one managed credential record. */
 export type CredentialManagerId = Branded<'CredentialManagerId'>
@@ -256,13 +255,5 @@ declare module '@deepseek-ai/cordis' {
      * @mode emit
      */
     'credential-manager/updated'(id: CredentialManagerId): void
-    /**
-     * A credential value behind the `ctx.credentials` seam changed. Mirrors
-     * the declaration in `@deepseek-ai/dsh-credentials` (whose published
-     * package exports no ./types subpath); identical shape, so a compile
-     * graph containing both stays legal.
-     * @param ref - the credential reference that changed.
-     */
-    'credentials/updated'(ref: CredentialRef): void
   }
 }

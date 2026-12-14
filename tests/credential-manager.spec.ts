@@ -8,7 +8,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import CredentialProvider from '@deepseek-ai/dsh-credentials'
 import type { CredentialInfo, CredentialRef, ResolvedCredential } from '@deepseek-ai/dsh-credentials'
@@ -48,12 +48,12 @@ class MemoryCredentials extends CredentialProvider {
       return Promise.reject(new Error('memory credentials: an empty value cannot be stored; use unset'))
     }
     this.store.set(ref, value)
-    this.ctx.emit('credentials/updated', ref)
+    this.ctx.emit('credentials/reference-updated', ref)
     return Promise.resolve()
   }
 
   override unset(ref: CredentialRef): Promise<void> {
-    if (this.store.delete(ref)) this.ctx.emit('credentials/updated', ref)
+    if (this.store.delete(ref)) this.ctx.emit('credentials/reference-updated', ref)
     return Promise.resolve()
   }
 }
@@ -198,6 +198,28 @@ describe('CredentialManagerService', () => {
     expect(read.ok).toBe(true)
     if (read.ok) expect(read.value.value).toBe('sk-secret')
     expect(events).toEqual(['my-api', 'my-api'])
+  })
+
+  // dsh 0.2.x split the old single `credentials/updated` event into
+  // `credentials/reference-updated` and `credentials/record-updated`. The
+  // shell-env resolver is synchronous and reads a cache, so a missed event
+  // silently keeps handing out a ROTATED-AWAY value to every shell command.
+  // This test pins the regression: an external edit (Models page, hot-reloaded
+  // `.credentials.yaml`, another session) must reach the next command.
+  it('refreshes the synchronous shell-env cache when an external edit emits reference-updated', async () => {
+    const { ctx } = await harness()
+    expectCredential(await ctx.credentialManager.create({ name: 'Rotating Key' }))
+    expectCredential(await ctx.credentialManager.setSecret({ id: 'rotating-key', value: 'sk-old' }))
+    expect(ctx.shellEnv.collect(execution()).DSH_CM_ROTATING_KEY).toBe('sk-old')
+
+    // Write the credential seam directly, bypassing the manager: this is what
+    // the native provider does when a value outside the plugin changes.
+    await ctx.credentials.set(credentialSecretRef('rotating-key'), 'sk-new')
+
+    // The next (synchronous) shell execution must observe the rotated value.
+    await vi.waitFor(() => {
+      expect(ctx.shellEnv.collect(execution()).DSH_CM_ROTATING_KEY).toBe('sk-new')
+    })
   })
 
   it('rejects invalid secret writes and resolves the unset path', async () => {

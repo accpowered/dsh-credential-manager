@@ -28,9 +28,10 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import s from '@deepseek-ai/schemastery'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import type { CredentialRef } from '@deepseek-ai/dsh-credentials'
-// The credentials/updated cordis event declaration this service subscribes
-// to is re-declared in ./types.ts (the published dsh-credentials package
-// exports no ./types subpath; the shape is identical to upstream).
+// The `credentials/reference-updated` cordis event this service subscribes to
+// is declared by @deepseek-ai/dsh-credentials itself (dsh 0.2.x exposes the
+// declaration through both its main entry and the public ./types subpath), so
+// this package no longer keeps a local mirror that could drift from upstream.
 import type { DshEnvironmentKey } from '@deepseek-ai/dsh-shell'
 // Type-only: pulls the `ctx.shellEnv` Context merge this service registers into.
 import type {} from '@deepseek-ai/dsh-shell-env'
@@ -214,9 +215,11 @@ export class CredentialManagerService extends TypertRemoteService {
     await this.refreshSecretCache()
     this.refreshEnvContribution()
     // The shell-env resolver is synchronous, so values ride this cache; the
-    // credentials seam's update event (own writes and hot-reloaded external
-    // edits alike) is what keeps it honest between refreshes.
-    this.ctx.effect(() => this.ctx.on('credentials/updated', (ref) => {
+    // credentials seam's `credentials/reference-updated` event (own writes and
+    // hot-reloaded external edits alike) is what keeps it honest between
+    // refreshes. dsh 0.2.x split the old single `credentials/updated` event
+    // into this reference one and a separate record one.
+    this.ctx.effect(() => this.ctx.on('credentials/reference-updated', (ref) => {
       if (!ref.startsWith(SECRET_REF_PREFIX)) return
       void this.refreshSecretCache()
     }), 'credential-manager.credentialsWatch')
